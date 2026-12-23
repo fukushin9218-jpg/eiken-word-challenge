@@ -263,6 +263,7 @@ let offlineState='checking';
 const GRADES = ['5','4','3','p2'];
 const LABEL = {'5':'5級','4':'4級','3':'3級','p2':'準2級'};
 const KINDS = {meaning:'英語を見て意味を選ぶ',listen:'音を聞いて意味を選ぶ',mixed:'意味・リスニングをまぜる'};
+const validKind = kind => Object.hasOwn(KINDS,kind) ? kind : 'meaning';
 const STORAGE = 'fukuoka.eikenWordChallenge.v1';
 const SEEDS = [
   ['🌱','みどり','#48a76c'],['🌷','さくら','#e9759c'],['🌻','きいろ','#f1ae28'],
@@ -320,6 +321,14 @@ function stats(grade=ui.grade,volume=currentVolume(grade)) {
   if(volume===1)return root;
   if(!root.volumes[volume])root.volumes[volume]=newProgress();
   return root.volumes[volume];
+}
+function restoreGrowthKind() {
+  ui.kind=profile() && !isLegacyUnnamed(profile()) ? validKind(stats().questionKind) : 'meaning';
+}
+function saveGrowthKind() {
+  if(!profile() || isLegacyUnnamed(profile())) return;
+  const s=stats(), kind=validKind(ui.kind);
+  if(s.questionKind!==kind){s.questionKind=kind;persist();}
 }
 const VOLUME_THEMES=[
   {name:'月光',color:'#a78bfa',hue:48},
@@ -548,7 +557,7 @@ function settings() {
         ${button('restore','記録を復元')}
       </div>
       </div><div class="section"><span class="label">④ 種を選ぶ</span><div class="seed-grid">${SEEDS.map((s,i)=>button('seed',`<span>${s[0]}</span>${s[1]}`,'seed',`data-value="${i}" aria-pressed="${ui.seed===i}"`)).join('')}</div></div>` : ''}
-    ${ready?`<div class="feedback"><b>🌸 12個すべて育ちました！</b>${s.final.completed?'表彰状を見て次の巻へ進めます。':'最終テストで10問連続正解に挑戦しよう。'}</div>`:''}
+    ${ready?`<div class="feedback"><b>🌸 12個すべて育ちました！</b>${s.final.completed?'表彰状を見て次の巻へ進めます。':`最終テストも「${KINDS[ui.kind]}」で10問連続正解に挑戦しよう。`}</div>`:''}
     <div class="actions">
     ${ready?button(s.final.completed?'certificate':'final',s.final.completed?'表彰状を見る 🏅':'最終テストへ ▶','btn big'):button('start','スタート ▶','btn big')}
     ${ready && s.final.completed?button('fusion','合体をもう一度見る'):''}</div></section>`;
@@ -579,7 +588,7 @@ function optionsFor(word) {
 }
 function newQuestion() {
   const w=run.queue[run.index];
-  const mode=run.final?'mixed':ui.kind;
+  const mode=run.kind;
   const kind=mode==='mixed' ? shuffle(['meaning','listen'])[0] : mode;
   run.question={word:w,kind,options:optionsFor(w),picked:null};
 }
@@ -589,11 +598,12 @@ function startQuiz(review=null,trackReview=false) {
   const pool=shuffle(review || WORDS[ui.grade]);
   if(pool.length<3 && !review) {toast('単語が足りません。');return;}
   const count=review ? pool.length : growth ? pool.length : ui.count;
-  run={growth,volume:growth?currentVolume():1,queue:pool.slice(0,count),index:0,correct:0,attempts:0,wrong:[],question:null,reward:null,finished:false,review:!!review,trackReview:!!review && trackReview};
+  if(growth)saveGrowthKind();
+  run={growth,kind:trackReview?'meaning':validKind(ui.kind),volume:growth?currentVolume():1,queue:pool.slice(0,count),index:0,correct:0,attempts:0,wrong:[],question:null,reward:null,finished:false,review:!!review,trackReview:!!review && trackReview};
   newQuestion();ui.page='quiz';render(true);
   if(run.question.kind==='listen') speak(run.question.word.en);
 }
-function openFinal(grade=ui.grade,volume=currentVolume(grade)) {
+function openFinal(grade=ui.grade,volume=currentVolume(grade),kind=ui.kind) {
   if(!GRADES.includes(grade) || volume<1 || volume>currentVolume(grade))return;
   ui.grade=grade;ui.mode='growth';
   const s=stats(grade,volume);
@@ -601,7 +611,9 @@ function openFinal(grade=ui.grade,volume=currentVolume(grade)) {
   stopSpeech();
   if(s.final.completed){showFusion(grade,volume);return;}
   if(volume!==currentVolume(grade))return;
-  run={final:true,volume,growth:false,queue:shuffle(WORDS[grade]),index:0,correct:0,attempts:0,
+  ui.kind=validKind(kind);
+  saveGrowthKind();
+  run={final:true,kind:ui.kind,volume,growth:false,queue:shuffle(WORDS[grade]),index:0,correct:0,attempts:0,
     streak:0,wrong:[],question:null,finished:false};
   newQuestion();ui.page='quiz';render(true);
   if(run.question.kind==='listen')speak(run.question.word.en);
@@ -621,7 +633,7 @@ function advanceVolume() {
     root.volumes[root.currentVolume]=newProgress();
     persist();
   }
-  ui.mode='growth';ui.page='settings';run=null;render(true);
+  ui.mode='growth';ui.page='settings';run=null;restoreGrowthKind();render(true);
 }
 function quiz() {
   const q=run.question, answered=q.picked!==null;
@@ -642,7 +654,7 @@ function quiz() {
   return `<div class="row spread" style="margin-bottom:12px"><span class="pill">${LABEL[ui.grade]} ${run.growth || run.final?'・ 第'+run.volume+'巻':''} ・ ${run.final?'最終テスト':run.growth?'成長モード':run.trackReview?'苦手な単語の復習':'練習モード'}</span>
     ${button('leave','設定へ戻る')}</div>
     <div class="quiz-layout ${run.growth?'growing':''}">
-    <section class="quiz-card"><div class="row spread"><b>${run.final?`連続正解 ${run.streak} / 10`:run.growth?`正解 ${run.correct} / 10`:`第 ${run.attempts+(answered?0:1)} / ${total} 問`}</b><span class="note">正解 ${run.correct} 回</span></div>
+    <section class="quiz-card"><div class="row spread"><b>${run.final?`連続正解 ${run.streak} / 10`:run.growth?`正解 ${run.correct} / 10`:`第 ${run.attempts+(answered?0:1)} / ${total} 問`}</b><span class="note">${run.final?KINDS[run.kind]+' ・ ':''}正解 ${run.correct} 回</span></div>
     <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${progress}"><i style="width:${Math.min(100,100*progress/total)}%"></i></div>
     <h2 style="font-size:1.2rem">${prompt}</h2>
     <div class="question-prompt"><p class="prompt-label">${q.kind==='listen'?'英語の音声':'English'}</p>${promptBody}</div>
@@ -813,7 +825,7 @@ function safeBackup(raw) {
     const final={best:Math.min(10,number(f.best)),completed:collected.length===12 && f.completed===true,
       attempts:number(f.attempts),correct:Math.min(number(f.correct),number(f.attempts))};
     if(final.completed && typeof f.completedAt==='string' && !Number.isNaN(Date.parse(f.completedAt)))final.completedAt=f.completedAt;
-    return {collected,runs:number(s.runs),correct:number(s.correct),attempts:number(s.attempts),final};
+    return {collected,runs:number(s.runs),correct:number(s.correct),attempts:number(s.attempts),final,questionKind:validKind(s.questionKind)};
   };
   const profiles=raw.profiles.map(p=>{
     if(!p || typeof p.id!=='string' || !p.id || p.id.length>80 || ids.has(p.id) || typeof p.name!=='string' || !p.name.trim()) throw Error('invalid');
@@ -882,11 +894,11 @@ document.addEventListener('click',e=>{
     case 'home': stopSpeech();ui.registerNew=false;ui.page='home';run=null;render(true);break;
     case 'open-home': ui.page='home';render(true);break;
     case 'opening-replay': render(true);break;
-    case 'growth-settings': stopSpeech();ui.mode='growth';ui.page='settings';run=null;render(true);break;
-    case 'mode': ui.mode=v==='growth'?'growth':'practice';ui.registerNew=false;ui.page='settings';render(true);break;
+    case 'growth-settings': stopSpeech();ui.mode='growth';ui.page='settings';run=null;restoreGrowthKind();render(true);break;
+    case 'mode': ui.mode=v==='growth'?'growth':'practice';ui.registerNew=false;ui.page='settings';if(ui.mode==='growth')restoreGrowthKind();render(true);break;
     case 'register-new': ui.registerNew=true;render(true);break;
     case 'cancel-register-new': ui.registerNew=false;render(true);break;
-    case 'grade': if(GRADES.includes(v)){ui.grade=v;render();}break;
+    case 'grade': if(GRADES.includes(v)){ui.grade=v;if(ui.mode==='growth')restoreGrowthKind();render();}break;
     case 'seed': ui.seed=Math.max(0,Math.min(SEEDS.length-1,Number(v)||0));render();break;
     case 'sound': {
       saved.sound=!saved.sound;if(!saved.sound)stopSpeech();persist();
@@ -904,11 +916,11 @@ document.addEventListener('click',e=>{
     case 'certificate-fusion': showFusion(ui.grade,ui.certificateVolume);break;
     case 'next-volume': advanceVolume();break;
     case 'fusion-replay': render(true);break;
-    case 'album-final': openFinal(ui.albumGrade,ui.albumVolume);break;
+    case 'album-final': openFinal(ui.albumGrade,ui.albumVolume,stats(ui.albumGrade,ui.albumVolume).questionKind);break;
     case 'answer': answer(Number(v));break;
     case 'next': nextQuestion();break;
     case 'speak-question': if(run && run.question)speak(run.question.word.en);break;
-    case 'leave': stopSpeech();ui.page='settings';run=null;render(true);break;
+    case 'leave': stopSpeech();ui.page='settings';run=null;if(ui.mode==='growth')restoreGrowthKind();render(true);break;
     case 'again': if(run && run.review)startQuiz(run.queue,run.trackReview);else startQuiz();break;
     case 'review': if(run && run.wrong.length)startQuiz(run.wrong,run.trackReview);break;
     case 'album': stopSpeech();ui.albumGrade=ui.grade;ui.albumVolume=ui.page==='fusion'?ui.fusionVolume:ui.page==='certificate'?ui.certificateVolume:currentVolume(ui.albumGrade);ui.page='album';render(true);break;
@@ -917,23 +929,23 @@ document.addEventListener('click',e=>{
     case 'weak-grade': if(GRADES.includes(v)){ui.weakGrade=v;render();}break;
     case 'weak-review': {
       const words=weakWords(ui.weakGrade);
-      if(words.length){ui.grade=ui.weakGrade;ui.mode='growth';ui.kind='meaning';startQuiz(words,true);}
+      if(words.length){ui.grade=ui.weakGrade;ui.mode='growth';startQuiz(words,true);}
       break;
     }
     case 'speak-word': {
       const word=WORDS[ui.weakGrade][Number(v)];if(word)speak(word.en);break;
     }
-    case 'grow-from-album': ui.grade=ui.albumGrade;ui.mode='growth';ui.page='settings';render(true);break;
+    case 'grow-from-album': ui.grade=ui.albumGrade;ui.mode='growth';ui.page='settings';restoreGrowthKind();render(true);break;
     case 'backup': backup();break;
     case 'restore': document.getElementById('restoreFile').click();break;
   }
 });
 document.addEventListener('change',e=>{
   const field=e.target.dataset.field,v=e.target.value;
-  if(field==='kind' && Object.hasOwn(KINDS,v))ui.kind=v;
+  if(field==='kind' && Object.hasOwn(KINDS,v)){ui.kind=v;if(ui.mode==='growth' && ui.page==='settings')saveGrowthKind();}
   if(field==='count' && [10,20,30].includes(Number(v)))ui.count=Number(v);
   if(field==='profile' && saved.profiles.some(p=>p.id===v)){
-    ui.profile=v;ui.registerNew=false;if(ui.page==='album')ui.albumVolume=currentVolume(ui.albumGrade);render();
+    ui.profile=v;ui.registerNew=false;if(ui.page==='album')ui.albumVolume=currentVolume(ui.albumGrade);if(ui.mode==='growth' && ui.page==='settings')restoreGrowthKind();render();
   }
   if(field==='album-volume' && Number.isSafeInteger(Number(v)) && Number(v)>=1 && Number(v)<=currentVolume(ui.albumGrade)){
     ui.albumVolume=Number(v);render();
@@ -951,7 +963,7 @@ document.addEventListener('submit',e=>{
     if(saved.profiles.length>=500){toast('登録できる名前は500人までです。');return;}
     const id=uid();saved.profiles.push({id,name,grades:{}});ui.profile=id;
   }
-  ui.registerNew=false;persist();render(true);toast('名前を登録しました。');
+  ui.registerNew=false;persist();if(ui.mode==='growth')restoreGrowthKind();render(true);toast('名前を登録しました。');
 });
 render();
 function paintOfflineStatus() {
@@ -976,7 +988,7 @@ function checkOfflineWorker() {
   const channel=new MessageChannel();
   channel.port1.onmessage=event=>{
     channel.port1.close();
-    if(event.data?.protocol==='profiles-v1' && event.data.saved){
+    if(event.data?.protocol==='final-mode-v1' && event.data.saved){
       clearTimeout(offlineTimer);setOfflineState('ready');
     }
   };
