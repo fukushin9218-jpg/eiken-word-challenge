@@ -281,17 +281,26 @@ const shuffle = list => {
   return a;
 };
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,9);
-const blank = () => ({version:1,audioModeVersion:2,sound:true,voiceURI:'',profiles:[{id:'default',name:'じぶん',grades:{}}]});
+const blank = () => ({version:1,audioModeVersion:2,sound:true,voiceURI:'',profiles:[]});
 let storageOK = true, saved = blank();
 try {
   const raw = localStorage.getItem(STORAGE);
   if(raw) saved=safeBackup(JSON.parse(raw));
 } catch(e) {storageOK=false;}
-let ui = {page:'opening',mode:'practice',grade:'5',kind:'meaning',count:10,seed:0,profile:saved.profiles[0].id,albumGrade:'5',weakGrade:'5',albumVolume:1,fusionVolume:1,certificateVolume:1};
+let ui = {page:'opening',mode:'practice',grade:'5',kind:'meaning',count:10,seed:0,profile:(saved.profiles.find(p=>!isLegacyUnnamed(p)) || saved.profiles[0])?.id || '',albumGrade:'5',weakGrade:'5',albumVolume:1,fusionVolume:1,certificateVolume:1};
 let run=null, toastTimer, speechToken=0, audioCtx, packedPlayer=null, packedBytes=null;
 const clipURLs=new Map();
 const app=document.getElementById('app');
 const profile = () => saved.profiles.find(p=>p.id===ui.profile) || saved.profiles[0];
+function isLegacyUnnamed(p) {return !!p && p.id==='default' && p.name==='じぶん';}
+function profileLabel(p) {return isLegacyUnnamed(p)?'名前未登録（記録あり）':p.name;}
+function hasLearningRecord(p) {
+  const has=s=>!!s && (s.collected?.length>0 || s.runs>0 || s.correct>0 || s.attempts>0 ||
+    s.final?.completed===true || s.final?.attempts>0 || s.final?.best>0);
+  return Object.values(p.grades||{}).some(s=>has(s) ||
+    Object.values(s?.volumes||{}).some(has) ||
+    Object.values(s?.words||{}).some(w=>w?.attempts>0));
+}
 function newProgress() {
   return {collected:[],runs:0,correct:0,attempts:0,final:{best:0,completed:false,attempts:0,correct:0}};
 }
@@ -505,6 +514,20 @@ function home() {
 }
 function settings() {
   const growth=ui.mode==='growth';
+  if(growth && (!profile() || isLegacyUnnamed(profile()) || ui.registerNew)){
+    const legacy=isLegacyUnnamed(profile()), rename=legacy && !ui.registerNew;
+    return `<section class="panel"><div class="row spread"><span class="pill">🌱 成長モード</span>${button('home','ホームへ','secondary')}</div>
+      <h2 style="margin-top:15px">③ 育てる人</h2>
+      <p class="sub">${rename?'以前の学習記録があります。名前を登録すると、その記録を引き継げます。':'成長記録を保存する名前を登録しよう。'}</p>
+      ${saved.profiles.length>1?`<div class="field"><label for="profile">登録済みの名前を選ぶ</label>
+        <select id="profile" data-field="profile">${saved.profiles.map(p=>`<option value="${esc(p.id)}" ${profile()?.id===p.id?'selected':''}>${esc(profileLabel(p))}</option>`).join('')}</select></div>`:''}
+      <form id="addProfile" data-rename-legacy="${rename?'yes':'no'}" class="row" style="margin-top:12px">
+        <input type="text" id="newName" maxlength="16" placeholder="名前（16文字まで）" style="flex:1;min-width:130px" required>
+        <button class="btn" type="submit">${rename?'名前を登録して記録を引き継ぐ':'名前を登録'}</button>
+      </form>
+      ${legacy?`<div class="actions">${button(rename?'register-new':'cancel-register-new',rename?'別の人を登録':'記録に名前を付ける')}</div>`:''}
+    </section>`;
+  }
   const s=growth?stats():null,ready=growth && s.collected.length===12;
   return `<section class="panel"><div class="row spread"><span class="pill">${growth?'🌱 成長モード':'📘 練習モード'}</span>${button('home','ホームへ','secondary')}</div>
     <h2 style="margin-top:15px">級と出題を選ぼう</h2><p class="sub">どの級からでも始められます。</p>
@@ -515,7 +538,7 @@ function settings() {
       ${growth?'':`<div class="field"><label for="count">問題数</label><select id="count" data-field="count">${[10,20,30].map(n=>`<option ${ui.count===n?'selected':''}>${n}</option>`).join('')}</select></div>`}
     </div></div>
     ${growth?`<div class="section"><span class="label">③ 育てる人</span>
-      <div class="field"><label for="profile">名前を選ぶ</label><select id="profile" data-field="profile">${saved.profiles.map(p=>`<option value="${esc(p.id)}" ${profile().id===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
+      <div class="field"><label for="profile">名前を選ぶ</label><select id="profile" data-field="profile">${saved.profiles.map(p=>`<option value="${esc(p.id)}" ${profile().id===p.id?'selected':''}>${esc(profileLabel(p))}</option>`).join('')}</select></div>
       <form id="addProfile" class="row" style="margin-top:9px"><input type="text" id="newName" maxlength="16" placeholder="新しい名前（16文字まで）" style="flex:1;min-width:130px" required><button class="secondary" type="submit">名前を追加</button></form>
       <p class="note">第${currentVolume()}巻 ・ この巻で育てた数 ${s.collected.length} / 12 ・ 10問正解で1つ育ちます。</p>
       <div class="row profile-tools">
@@ -685,7 +708,7 @@ function weakPage() {
   const g=ui.weakGrade, list=weakWords(g), records=gradeStats(g).words;
   return `<section class="panel"><div class="row spread"><span class="pill">📝 復習</span>${button('growth-settings','成長モードへ')}</div>
     <h2 style="margin-top:16px">苦手な単語をまとめよう</h2>
-    <div class="field"><label for="weakProfile">名前</label><select id="weakProfile" data-field="profile">${saved.profiles.map(p=>`<option value="${esc(p.id)}" ${profile().id===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
+    <div class="field"><label for="weakProfile">名前</label><select id="weakProfile" data-field="profile">${saved.profiles.map(p=>`<option value="${esc(p.id)}" ${profile().id===p.id?'selected':''}>${esc(profileLabel(p))}</option>`).join('')}</select></div>
     <div class="section"><span class="label">級を選ぼう</span>${gradeButtons(g,'weak-grade')}</div>
     <div class="section"><div class="row spread"><b>正解率 80% 未満　${list.length} 語</b>
     ${list.length?button('weak-review','苦手な単語を復習 ▶','btn'):''}</div>
@@ -751,7 +774,7 @@ function album() {
   const volume=ui.albumVolume, s=stats(ui.albumGrade,volume);
   return `<section class="panel"><div class="row spread"><span class="pill">🌸 図鑑・成長記録</span>${button('growth-settings','成長モードへ')}</div>
     <h2 style="margin-top:16px">育てたごほうび図鑑</h2>
-    <div class="field"><label for="albumProfile">名前</label><select id="albumProfile" data-field="profile">${saved.profiles.map(p=>`<option value="${esc(p.id)}" ${profile().id===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div>
+    <div class="field"><label for="albumProfile">名前</label><select id="albumProfile" data-field="profile">${saved.profiles.map(p=>`<option value="${esc(p.id)}" ${profile().id===p.id?'selected':''}>${esc(profileLabel(p))}</option>`).join('')}</select></div>
     <div class="section"><span class="label">級を選ぼう</span>${gradeButtons(ui.albumGrade,'album-grade')}</div>
     <div class="field"><label for="albumVolume">巻を選ぼう</label><select id="albumVolume" data-field="album-volume">
       ${Array.from({length:currentVolume(ui.albumGrade)},(_,i)=>`<option value="${i+1}" ${volume===i+1?'selected':''}>第${i+1}巻</option>`).join('')}
@@ -781,7 +804,7 @@ function render(top=false) {
   if(top) {window.scrollTo(0,0);app.focus({preventScroll:true});}
 }
 function safeBackup(raw) {
-  if(!raw || raw.version!==1 || !Array.isArray(raw.profiles) || !raw.profiles.length || raw.profiles.length>500) throw Error('invalid');
+  if(!raw || raw.version!==1 || !Array.isArray(raw.profiles) || raw.profiles.length>500) throw Error('invalid');
   const ids=new Set(), number=n=>Number.isSafeInteger(n) && n>=0 ? n : 0;
   const cleanProgress=s=>{
     s=s && typeof s==='object'?s:{};
@@ -818,7 +841,7 @@ function safeBackup(raw) {
     }
     return {id:p.id,name:p.name.trim().slice(0,16),grades};
   });
-  return {version:1,audioModeVersion:2,sound:raw.sound!==false,voiceURI:'',profiles};
+  return {version:1,audioModeVersion:2,sound:raw.sound!==false,voiceURI:'',profiles:profiles.filter(p=>!isLegacyUnnamed(p) || hasLearningRecord(p))};
 }
 function backup() {
   const p=profile(), data={version:2,type:'eiken-word-profile',profile:p};
@@ -845,6 +868,7 @@ document.getElementById('restoreFile').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try {
     const incoming=importProfiles(JSON.parse(await f.text()));
+    if(!incoming.length){toast('このファイルに登録済みの記録はありません。');return;}
     const conflicts=incoming.filter(p=>saved.profiles.some(x=>x.id===p.id));
     const names=incoming.map(p=>p.name).join('、').slice(0,100);
     if(!confirm('「'+names+'」の記録を復元しますか？'+(conflicts.length?' 同じ記録がある人は上書きされます。':'')))return;
@@ -855,11 +879,13 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('[data-action]');if(!el || el.disabled)return;
   const action=el.dataset.action,v=el.dataset.value;
   switch(action) {
-    case 'home': stopSpeech();ui.page='home';run=null;render(true);break;
+    case 'home': stopSpeech();ui.registerNew=false;ui.page='home';run=null;render(true);break;
     case 'open-home': ui.page='home';render(true);break;
     case 'opening-replay': render(true);break;
     case 'growth-settings': stopSpeech();ui.mode='growth';ui.page='settings';run=null;render(true);break;
-    case 'mode': ui.mode=v==='growth'?'growth':'practice';ui.page='settings';render(true);break;
+    case 'mode': ui.mode=v==='growth'?'growth':'practice';ui.registerNew=false;ui.page='settings';render(true);break;
+    case 'register-new': ui.registerNew=true;render(true);break;
+    case 'cancel-register-new': ui.registerNew=false;render(true);break;
     case 'grade': if(GRADES.includes(v)){ui.grade=v;render();}break;
     case 'seed': ui.seed=Math.max(0,Math.min(SEEDS.length-1,Number(v)||0));render();break;
     case 'sound': {
@@ -907,7 +933,7 @@ document.addEventListener('change',e=>{
   if(field==='kind' && Object.hasOwn(KINDS,v))ui.kind=v;
   if(field==='count' && [10,20,30].includes(Number(v)))ui.count=Number(v);
   if(field==='profile' && saved.profiles.some(p=>p.id===v)){
-    ui.profile=v;if(ui.page==='album')ui.albumVolume=currentVolume(ui.albumGrade);render();
+    ui.profile=v;ui.registerNew=false;if(ui.page==='album')ui.albumVolume=currentVolume(ui.albumGrade);render();
   }
   if(field==='album-volume' && Number.isSafeInteger(Number(v)) && Number(v)>=1 && Number(v)<=currentVolume(ui.albumGrade)){
     ui.albumVolume=Number(v);render();
@@ -918,7 +944,14 @@ document.addEventListener('submit',e=>{
   e.preventDefault();
   const name=document.getElementById('newName').value.trim().slice(0,16);
   if(!name){toast('名前を入力してください。');return;}
-  const id=uid();saved.profiles.push({id,name,grades:{}});ui.profile=id;persist();render();toast('名前を追加しました。');
+  if(e.target.dataset.renameLegacy==='yes' && isLegacyUnnamed(profile())){
+    if(name==='じぶん'){toast('登録する名前を入力してください。');return;}
+    profile().name=name;
+  }else{
+    if(saved.profiles.length>=500){toast('登録できる名前は500人までです。');return;}
+    const id=uid();saved.profiles.push({id,name,grades:{}});ui.profile=id;
+  }
+  ui.registerNew=false;persist();render(true);toast('名前を登録しました。');
 });
 render();
 function paintOfflineStatus() {
@@ -943,7 +976,7 @@ function checkOfflineWorker() {
   const channel=new MessageChannel();
   channel.port1.onmessage=event=>{
     channel.port1.close();
-    if(event.data?.protocol==='volumes-v1' && event.data.saved){
+    if(event.data?.protocol==='profiles-v1' && event.data.saved){
       clearTimeout(offlineTimer);setOfflineState('ready');
     }
   };
