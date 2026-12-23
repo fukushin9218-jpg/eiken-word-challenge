@@ -1,8 +1,60 @@
-const PREFIX='fukuoka-eiken-words-'+encodeURIComponent(new URL('./',self.location.href).pathname)+'-';
-const CACHE=PREFIX+'5759a82a60fa';
-const FILES=['./','./index.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/maskable-512.png','./icons/apple-touch-icon.png'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==self.location.origin||!u.href.startsWith(new URL('./',self.location.href).href))return;
-if(r.mode==='navigate'){e.respondWith(fetch(r).then(res=>{if(res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put(r,copy));}return res;}).catch(()=>caches.match('./index.html')));return;}
-e.respondWith(caches.open(CACHE).then(c=>c.match(r).then(hit=>hit||fetch(r).then(res=>{if(res.ok){const copy=res.clone();c.put(r,copy);}return res;}))));});
+// The app, vocabulary, illustrations and recordings are all in index.html.
+const BASE = new URL('./', self.location.href);
+const INDEX = new URL('index.html', BASE).href;
+const PREFIX = 'fukuoka-eiken-words-' + encodeURIComponent(BASE.pathname) + '-';
+const CACHE = PREFIX + 'b4a1d0441250';
+const OFFLINE_PROTOCOL = 'cold-start-v2';
+const EXTRAS = ['manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
+  'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const response = await fetch(new Request(INDEX, {cache: 'reload'}));
+    if (!response.ok) throw new Error('Could not save the app for offline use');
+    await cache.put(INDEX, response);
+    // Icons and the manifest are useful, but the app can start without them.
+    await Promise.allSettled(EXTRAS.map(async file => {
+      const request = new Request(new URL(file, BASE), {cache: 'reload'});
+      const result = await fetch(request);
+      if (result.ok) await cache.put(new URL(file, BASE).href, result);
+    }));
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith(PREFIX) && key !== CACHE)
+      .map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('message', event => {
+  if (event.data !== 'CHECK_OFFLINE_READY' || !event.ports[0]) return;
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const saved = !!(await cache.match(INDEX));
+    event.ports[0].postMessage({protocol: OFFLINE_PROTOCOL, saved});
+  })());
+});
+
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== BASE.origin || !url.href.startsWith(BASE.href)) return;
+  if (request.mode === 'navigate' && (url.pathname === BASE.pathname || url.pathname === new URL(INDEX).pathname)) {
+    // Launch directly from the saved page, including on a cold start.
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      return (await cache.match(INDEX)) || fetch(request);
+    })());
+    return;
+  }
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    return (await cache.match(request)) || fetch(request);
+  })());
+});
