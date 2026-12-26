@@ -260,11 +260,11 @@ body.is-opening{background:radial-gradient(ellipse at 50% 23%,#284a90 0,#142653 
 .vocab-heading small{font-size:.78rem;font-weight:600;color:#684b57}
 
 /* Highlight the two growth-mode controls. */
-.seed-highlight{border:3px solid #d62839;border-radius:16px;background:#fff7f7;padding:14px;margin-top:19px}
-.seed-highlight .label{color:#a51627;font-weight:900}
+.volume-highlight{border:3px solid #d62839;border-radius:16px;background:#fff7f7;padding:14px;margin-top:16px}
+.volume-highlight label{color:#a51627;font-weight:900}
 .weak-highlight{border:3px solid #d62839;color:#a51627;background:#fff5f5;box-shadow:0 2px 7px #d6283926;font-weight:900}
 .weak-highlight:hover{background:#ffe6e8}
-@media(max-width:600px){.seed-highlight{padding:10px}}
+@media(max-width:600px){.volume-highlight{padding:10px}}
 </style>
 </head>
 <body>
@@ -655,7 +655,7 @@ function settings() {
         ${button('backup','記録を保存')}
         ${button('restore','記録を復元')}
       </div>
-      </div><div class="section seed-highlight"><span class="label">④ 種を選ぶ</span><div class="seed-grid">${SEEDS.map((s,i)=>button('seed',`<span>${s[0]}</span>${s[1]}`,'seed',`data-value="${i}" aria-pressed="${ui.seed===i}"`)).join('')}</div></div>` : ''}
+      </div><div class="section"><span class="label">④ 種を選ぶ</span><div class="seed-grid">${SEEDS.map((s,i)=>button('seed',`<span>${s[0]}</span>${s[1]}`,'seed',`data-value="${i}" aria-pressed="${ui.seed===i}"`)).join('')}</div></div>` : ''}
     ${ready?`<div class="feedback"><b>🌸 12個すべて育ちました！</b>${s.final.completed?'表彰状を見て次の巻へ進めます。':`最終テストも「${KINDS[ui.kind]}」で10問連続正解に挑戦しよう。`}</div>`:''}
     <div class="actions">
     ${ready?button(s.final.completed?'certificate':'final',s.final.completed?'表彰状を見る 🏅':'最終テストへ ▶','btn big'):button('start','スタート ▶','btn big')}
@@ -887,7 +887,7 @@ function album() {
     <h2 style="margin-top:16px">育てたごほうび図鑑</h2>
     <div class="field"><label for="albumProfile">名前</label><select id="albumProfile" data-field="profile">${saved.profiles.map(p=>`<option value="${esc(p.id)}" ${profile().id===p.id?'selected':''}>${esc(profileLabel(p))}</option>`).join('')}</select></div>
     <div class="section"><span class="label">級を選ぼう</span>${gradeButtons(ui.albumGrade,'album-grade')}</div>
-    <div class="field"><label for="albumVolume">巻を選ぼう</label><select id="albumVolume" data-field="album-volume">
+    <div class="field volume-highlight"><label for="albumVolume">巻を選ぼう</label><select id="albumVolume" data-field="album-volume">
       ${Array.from({length:currentVolume(ui.albumGrade)},(_,i)=>`<option value="${i+1}" ${volume===i+1?'selected':''}>第${i+1}巻</option>`).join('')}
     </select></div>
     <div class="section"><div class="row spread"><b>${LABEL[ui.albumGrade]}　第${volume}巻　${s.collected.length} / 12 種類</b><span class="pill">育成 ${s.runs} 回</span></div>
@@ -1109,7 +1109,7 @@ function checkOfflineWorker() {
   const channel=new MessageChannel();
   channel.port1.onmessage=event=>{
     channel.port1.close();
-    if(event.data?.protocol==='growth-highlight-v1' && event.data.saved){
+    if(event.data?.protocol==='volume-highlight-v1' && event.data.saved){
       clearTimeout(offlineTimer);setOfflineState('ready');
     }
   };
