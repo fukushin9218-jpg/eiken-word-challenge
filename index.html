@@ -240,6 +240,21 @@ body.is-opening{background:radial-gradient(ellipse at 50% 23%,#284a90 0,#142653 
 .certificate-name{font-size:clamp(1.35rem,5vw,2rem);font-weight:900;border-bottom:1px solid #b8862f;display:inline-block;padding:0 10px 5px}
 .volume-certificate p{line-height:1.9;margin:10px 0}
 .certificate-school{font-weight:800;color:#805718}
+
+/* Grade vocabulary reference */
+.mode-card.vocabulary{width:100%;margin-top:12px;border-color:#efb4ba;background:linear-gradient(135deg,#fff,#fff0f1)}
+.vocab-panel{border-top:5px solid #d43d50}
+.vocab-search{width:100%;margin-top:6px}
+.vocab-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.vocab-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;min-width:0}
+.vocab-item .vocab-text{min-width:0;overflow-wrap:anywhere}
+.vocab-en{display:block;font-size:1.22rem;font-weight:800;color:#263b71;line-height:1.35}
+.vocab-ja{display:block;color:#394965;margin-top:3px;line-height:1.45}
+.vocab-item button{flex:none;padding:8px 11px;white-space:nowrap}
+.vocab-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:10px 0}
+.vocab-nav button:disabled{opacity:.45;cursor:default}
+.vocab-count{font-weight:700;color:var(--muted)}
+@media(max-width:600px){.vocab-list{grid-template-columns:1fr}.vocab-item{padding:11px 12px}}
 </style>
 </head>
 <body>
@@ -288,7 +303,7 @@ try {
   const raw = localStorage.getItem(STORAGE);
   if(raw) saved=safeBackup(JSON.parse(raw));
 } catch(e) {storageOK=false;}
-let ui = {page:'opening',mode:'practice',grade:'5',kind:'meaning',count:10,seed:0,profile:(saved.profiles.find(p=>!isLegacyUnnamed(p)) || saved.profiles[0])?.id || '',albumGrade:'5',weakGrade:'5',albumVolume:1,fusionVolume:1,certificateVolume:1};
+let ui = {page:'opening',mode:'practice',grade:'5',kind:'meaning',count:10,seed:0,profile:(saved.profiles.find(p=>!isLegacyUnnamed(p)) || saved.profiles[0])?.id || '',albumGrade:'5',weakGrade:'5',vocabGrade:'5',vocabQuery:'',vocabIndex:0,albumVolume:1,fusionVolume:1,certificateVolume:1};
 let run=null, toastTimer, speechToken=0, audioCtx, packedPlayer=null, packedBytes=null;
 const clipURLs=new Map();
 const app=document.getElementById('app');
@@ -516,10 +531,47 @@ function home() {
     ${button('mode','<span class="mode-icon">📘</span><span><b>練習モード</b><small>好きな級で問題にチャレンジ</small></span>','mode-card practice','data-value="practice"')}
     ${button('mode','<span class="mode-icon">🌱</span><span><b>成長モード</b><small>10問正解でごほうびを育てよう</small></span>','mode-card growth','data-value="growth"')}
     </div>
+    ${button('vocab-open','<span class="mode-icon">📚</span><span><b>級別の単語一覧</b><small>英単語・意味・発音を確認しよう</small></span>','mode-card vocabulary')}
     ${storageOK?'':'<p class="warning">このブラウザでは記録の保存が利用できません。</p>'}
     <details><summary>単語と音声について</summary><p>英検の級別基準と公開資料を参考にした独自の学習用単語集です。公式の全出題語や出題を保証するものではありません。</p>
     <p>内蔵の米語合成音声を再生します。音が出ないときは右上の音設定、音量・消音設定をご確認ください。</p>
     <ul><li><a href="https://www.eiken.or.jp/eiken/exam/about/" target="_blank" rel="noopener">英検の各級の目安・公開過去問</a></li></ul></details>`;
+}
+const VOCAB_PAGE_SIZE=30;
+const vocabNormalize = value => String(value).normalize('NFKC').toLowerCase().trim();
+function vocabRows() {
+  const query=vocabNormalize(ui.vocabQuery);
+  return WORDS[ui.vocabGrade].map((word,index)=>({word,index}))
+    .filter(({word})=>!query || vocabNormalize(word.en).includes(query) || vocabNormalize(word.ja).includes(query))
+    .sort((a,b)=>a.word.en.localeCompare(b.word.en,'en'));
+}
+function vocabResults() {
+  const rows=vocabRows(), pages=Math.max(1,Math.ceil(rows.length/VOCAB_PAGE_SIZE));
+  const page=Math.max(0,Math.min(ui.vocabIndex,pages-1));
+  const first=page*VOCAB_PAGE_SIZE;
+  const nav=pages>1?`<nav class="vocab-nav" aria-label="単語一覧のページ">
+    <button type="button" class="secondary" data-action="vocab-page" data-value="${page-1}" ${page===0?'disabled':''}>◀ 前へ</button>
+    <span>${page+1} / ${pages} ページ</span>
+    <button type="button" class="secondary" data-action="vocab-page" data-value="${page+1}" ${page===pages-1?'disabled':''}>次へ ▶</button></nav>`:'';
+  return `<p class="vocab-count" role="status">${rows.length} 語${rows.length?' ・ '+(first+1)+'〜'+Math.min(first+VOCAB_PAGE_SIZE,rows.length)+' 語を表示':''}</p>
+    ${nav}
+    ${rows.length?`<div class="vocab-list">${rows.slice(first,first+VOCAB_PAGE_SIZE).map(({word,index})=>
+      `<article class="vocab-item"><div class="vocab-text"><span class="vocab-en" lang="en">${esc(word.en)}</span><span class="vocab-ja">${esc(word.ja)}</span></div>
+      <button type="button" class="secondary" data-action="vocab-speak" data-value="${index}" aria-label="${esc(word.en)} の発音を聞く">🔊 聞く</button></article>`).join('')}</div>`
+      :'<p class="sub">見つかりませんでした。英語や日本語を変えて検索してみよう。</p>'}
+    ${nav}`;
+}
+function vocabPage() {
+  return `<section class="panel vocab-panel"><div class="row spread"><span class="pill">📚 単語一覧</span>${button('home','モード選択へ','secondary')}</div>
+    <h2 style="margin-top:15px">級別の単語を見てみよう</h2>
+    <p class="sub">級を選んで、英単語・意味・発音を確認できます。</p>
+    <div class="section"><span class="label">英検の級を選ぶ</span>${gradeButtons(ui.vocabGrade,'vocab-grade')}</div>
+    <div class="section"><label class="label" for="vocabSearch">単語を検索</label>
+      <input type="search" class="vocab-search" id="vocabSearch" data-field="vocab-search" value="${esc(ui.vocabQuery)}" placeholder="英語・日本語で検索" autocomplete="off">
+      <p class="note">🔊 を押すと英語の発音を聞けます。音が出ないときは右上を「音あり」にしてください。</p>
+    </div>
+    <div id="vocabResults" class="section">${vocabResults()}</div>
+    </section>`;
 }
 function settings() {
   const growth=ui.mode==='growth';
@@ -811,7 +863,7 @@ function render(top=false) {
   sound.textContent=saved.sound?'🔊 音あり':'🔇 音なし';sound.setAttribute('aria-pressed',String(!!saved.sound));
   document.body.classList.toggle('is-opening',ui.page==='opening');
   app.innerHTML=ui.page==='opening'?opening():ui.page==='home'?home():ui.page==='settings'?settings():ui.page==='quiz'?quiz():
-    ui.page==='result'?result():ui.page==='weak'?weakPage():ui.page==='fusion'?fusionPage():ui.page==='certificate'?certificatePage():album();
+    ui.page==='result'?result():ui.page==='weak'?weakPage():ui.page==='vocab'?vocabPage():ui.page==='fusion'?fusionPage():ui.page==='certificate'?certificatePage():album();
   paintOfflineStatus();
   if(top) {window.scrollTo(0,0);app.focus({preventScroll:true});}
 }
@@ -894,6 +946,18 @@ document.addEventListener('click',e=>{
     case 'home': stopSpeech();ui.registerNew=false;ui.page='home';run=null;render(true);break;
     case 'open-home': ui.page='home';render(true);break;
     case 'opening-replay': render(true);break;
+    case 'vocab-open': stopSpeech();ui.page='vocab';ui.vocabGrade='5';ui.vocabQuery='';ui.vocabIndex=0;render(true);break;
+    case 'vocab-grade': if(GRADES.includes(v)){stopSpeech();ui.vocabGrade=v;ui.vocabQuery='';ui.vocabIndex=0;render(true);}break;
+    case 'vocab-page': {
+      const n=Number(v), pages=Math.max(1,Math.ceil(vocabRows().length/VOCAB_PAGE_SIZE));
+      if(Number.isInteger(n) && n>=0 && n<pages){ui.vocabIndex=n;document.getElementById('vocabResults').innerHTML=vocabResults();
+        document.getElementById('vocabResults').scrollIntoView({block:'start',behavior:'smooth'});}
+      break;
+    }
+    case 'vocab-speak': {
+      const index=Number(v), word=Number.isInteger(index)?WORDS[ui.vocabGrade][index]:null;
+      if(word)speak(word.en);break;
+    }
     case 'growth-settings': stopSpeech();ui.mode='growth';ui.page='settings';run=null;restoreGrowthKind();render(true);break;
     case 'mode': ui.mode=v==='growth'?'growth':'practice';ui.registerNew=false;ui.page='settings';if(ui.mode==='growth')restoreGrowthKind();render(true);break;
     case 'register-new': ui.registerNew=true;render(true);break;
@@ -938,6 +1002,12 @@ document.addEventListener('click',e=>{
     case 'grow-from-album': ui.grade=ui.albumGrade;ui.mode='growth';ui.page='settings';restoreGrowthKind();render(true);break;
     case 'backup': backup();break;
     case 'restore': document.getElementById('restoreFile').click();break;
+  }
+});
+document.addEventListener('input',e=>{
+  if(e.target.dataset.field==='vocab-search' && ui.page==='vocab'){
+    ui.vocabQuery=e.target.value;ui.vocabIndex=0;
+    document.getElementById('vocabResults').innerHTML=vocabResults();
   }
 });
 document.addEventListener('change',e=>{
@@ -988,7 +1058,7 @@ function checkOfflineWorker() {
   const channel=new MessageChannel();
   channel.port1.onmessage=event=>{
     channel.port1.close();
-    if(event.data?.protocol==='final-mode-v1' && event.data.saved){
+    if(event.data?.protocol==='vocabulary-v1' && event.data.saved){
       clearTimeout(offlineTimer);setOfflineState('ready');
     }
   };
