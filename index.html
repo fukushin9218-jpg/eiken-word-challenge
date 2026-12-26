@@ -265,6 +265,15 @@ body.is-opening{background:radial-gradient(ellipse at 50% 23%,#284a90 0,#142653 
 .weak-highlight{border:3px solid #d62839;color:#a51627;background:#fff5f5;box-shadow:0 2px 7px #d6283926;font-weight:900}
 .weak-highlight:hover{background:#ffe6e8}
 @media(max-width:600px){.volume-highlight{padding:10px}}
+
+.current-volume{display:flex;align-items:center;gap:13px;margin:16px 0 5px;padding:12px 16px;
+  border:2px solid #b52239;border-radius:15px;background:linear-gradient(110deg,#a81735,#df3650);
+  color:#fff;box-shadow:0 4px 12px #a817352b}
+.current-volume-icon{display:grid;place-items:center;flex:none;width:42px;height:42px;
+  border:1px solid #ffffff80;border-radius:12px;background:#ffffff20;font-size:1.6rem}
+.current-volume small,.current-volume strong{display:block}
+.current-volume small{color:#fff2cf;font-weight:700;font-size:.83rem}
+.current-volume strong{font-size:clamp(1.25rem,3.8vw,1.85rem);line-height:1.35;font-weight:900}
 </style>
 </head>
 <body>
@@ -648,7 +657,12 @@ function settings() {
     ${growth?`<div class="section"><span class="label">③ 育てる人</span>
       <div class="field"><label for="profile">名前を選ぶ</label><select id="profile" data-field="profile">${saved.profiles.map(p=>`<option value="${esc(p.id)}" ${profile().id===p.id?'selected':''}>${esc(profileLabel(p))}</option>`).join('')}</select></div>
       <form id="addProfile" class="row" style="margin-top:9px"><input type="text" id="newName" maxlength="16" placeholder="新しい名前（16文字まで）" style="flex:1;min-width:130px" required><button class="secondary" type="submit">名前を追加</button></form>
-      <p class="note">第${currentVolume()}巻 ・ この巻で育てた数 ${s.collected.length} / 12 ・ 10問正解で1つ育ちます。</p>
+      <div class="current-volume" role="status" aria-live="polite">
+        <span class="current-volume-icon" aria-hidden="true">📖</span>
+        <div><small>${LABEL[ui.grade]} の進み具合</small>
+          <strong>${s.final.completed?'第'+currentVolume()+'巻 修了！':'現在、第'+currentVolume()+'巻進行中！'}</strong></div>
+      </div>
+      <p class="note">この巻で育てた数 ${s.collected.length} / 12 ・ 10問正解で1つ育ちます。</p>
       <div class="row profile-tools">
         ${button('album','🌸 図鑑・成長記録')}
         ${button('weak','📝 苦手な単語','secondary weak-highlight')}
@@ -1109,7 +1123,7 @@ function checkOfflineWorker() {
   const channel=new MessageChannel();
   channel.port1.onmessage=event=>{
     channel.port1.close();
-    if(event.data?.protocol==='volume-highlight-v1' && event.data.saved){
+    if(event.data?.protocol==='current-volume-v1' && event.data.saved){
       clearTimeout(offlineTimer);setOfflineState('ready');
     }
   };
