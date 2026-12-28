@@ -465,18 +465,7 @@ function beep(ok) {
     });
   } catch(e) {}
 }
-function heroArt() {
-  return `<svg class="hero-art" viewBox="0 0 240 200" aria-hidden="true">
-    <defs><linearGradient id="book" x2="1" y2="1"><stop stop-color="#6876e4"/><stop offset="1" stop-color="#5342ac"/></linearGradient></defs>
-    <circle cx="119" cy="104" r="79" fill="#dedfff"/><circle cx="119" cy="104" r="66" fill="#f6f4ff"/>
-    <path d="M32 71 Q70 53 117 78 Q158 52 208 67 L208 144 Q163 134 119 155 Q75 136 32 149Z" fill="url(#book)" stroke="#3d3687" stroke-width="4" stroke-linejoin="round"/>
-    <path d="M40 66 Q79 55 116 76 L116 145 Q77 126 40 138Z" fill="#fffaf0" stroke="#b7a8df" stroke-width="2"/>
-    <path d="M121 76 Q163 53 199 63 L199 135 Q158 128 121 145Z" fill="#fff" stroke="#b7a8df" stroke-width="2"/>
-    <g stroke="#8c98d1" stroke-width="4" stroke-linecap="round"><path d="M53 85 Q79 78 101 89 M53 99 Q77 92 100 102 M53 113 Q77 106 100 117 M138 88 Q163 76 185 79 M138 101 Q162 90 185 92 M138 114 Q162 104 184 106"/></g>
-    <path d="M176 14 183 30 200 34 187 46 190 64 176 55 160 64 164 46 151 34 169 30Z" fill="#ffc64b" stroke="#d38e17" stroke-width="3" stroke-linejoin="round"/>
-    <g fill="#f0b333"><path d="m29 34 4 8 9 3-9 3-4 9-3-9-9-3 9-3z"/><path d="m209 91 3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/></g>
-  </svg>`;
-}
+function heroArt(){return "<svg class=\"hero-art\" viewBox=\"0 0 260 210\" aria-hidden=\"true\" xmlns=\"http://www.w3.org/2000/svg\">\n  <defs>\n    <linearGradient id=\"ei-rim\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop stop-color=\"#fff3b7\"/><stop offset=\".3\" stop-color=\"#f5b944\"/><stop offset=\".62\" stop-color=\"#ae641b\"/><stop offset=\"1\" stop-color=\"#ffe398\"/></linearGradient>\n    <linearGradient id=\"ei-red\" x1=\"0\" y1=\"0\" x2=\".85\" y2=\"1\"><stop stop-color=\"#fa6370\"/><stop offset=\".46\" stop-color=\"#d62745\"/><stop offset=\"1\" stop-color=\"#8f1235\"/></linearGradient>\n    <linearGradient id=\"ei-arrow\" x1=\"0\" y1=\"0\" x2=\".8\" y2=\"1\"><stop stop-color=\"#fff4a7\"/><stop offset=\".48\" stop-color=\"#ffc84d\"/><stop offset=\"1\" stop-color=\"#f08b24\"/></linearGradient>\n    <radialGradient id=\"ei-halo\"><stop stop-color=\"#fff4ce\"/><stop offset=\"1\" stop-color=\"#d8ddff\" stop-opacity=\".35\"/></radialGradient>\n  </defs>\n  <circle cx=\"119\" cy=\"107\" r=\"94\" fill=\"url(#ei-halo)\"/>\n  <circle cx=\"119\" cy=\"107\" r=\"85\" fill=\"none\" stroke=\"#d0b878\" stroke-width=\"1.5\" stroke-dasharray=\"3 5\"/>\n  <path d=\"M42 53 Q93 47 117 23 Q142 46 192 53 L187 114 Q181 154 117 182 Q55 155 48 114Z\" fill=\"#7e2443\" opacity=\".25\" transform=\"translate(0 5)\"/>\n  <path d=\"M40 50 Q92 45 117 20 Q142 45 194 50 L189 113 Q182 155 117 180 Q54 155 46 113Z\" fill=\"url(#ei-rim)\" stroke=\"#a65a23\" stroke-width=\"2\"/>\n  <path d=\"M49 56 Q95 50 117 29 Q141 50 185 56 L180 111 Q174 146 117 170 Q62 146 55 111Z\" fill=\"url(#ei-red)\" stroke=\"#fff0a7\" stroke-width=\"2\"/>\n  <path d=\"M57 62 Q96 56 117 37 Q140 57 177 62\" fill=\"none\" stroke=\"#ffb4a8\" stroke-width=\"2.5\" stroke-linecap=\"round\" opacity=\".8\"/>\n  <g fill=\"#ffdb76\" opacity=\".8\"><path d=\"M68 126h15v16H68z\"/><path d=\"M89 116h15v34H89z\"/><path d=\"M110 105h15v49h-15z\"/><path d=\"M131 95h15v50h-15z\"/></g>\n  <text x=\"112\" y=\"94\" text-anchor=\"middle\" font-family=\"'Meiryo','Yu Gothic',sans-serif\" font-weight=\"900\" font-size=\"45\" letter-spacing=\"-3\" fill=\"#86142d\" transform=\"translate(1 3)\">英検</text>\n  <text x=\"112\" y=\"94\" text-anchor=\"middle\" font-family=\"'Meiryo','Yu Gothic',sans-serif\" font-weight=\"900\" font-size=\"45\" letter-spacing=\"-3\" fill=\"#fff9e8\">英検</text>\n  <text x=\"162\" y=\"65\" font-family=\"sans-serif\" font-size=\"10\" font-weight=\"700\" fill=\"#fff3ca\">®</text>\n  <path d=\"M24 161 L75 146 L116 123 L153 103 L194 62 L183 50 L236 36 L222 89 L211 77 L165 120 L123 141 L79 158 L30 170Z\" fill=\"#8c491c\" opacity=\".35\" transform=\"translate(0 4)\"/>\n  <path d=\"M24 161 L75 146 L116 123 L153 103 L194 62 L183 50 L236 36 L222 89 L211 77 L165 120 L123 141 L79 158 L30 170Z\" fill=\"url(#ei-arrow)\" stroke=\"#ae641d\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/>\n  <path d=\"M36 161 L77 150 L120 128 L156 108 L202 62 L195 54 L227 45\" fill=\"none\" stroke=\"#fff3b6\" stroke-width=\"2.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>\n  <g fill=\"#f2b632\" stroke=\"#c0801c\" stroke-width=\"1\"><path d=\"m24 62 3 8 8 3-8 3-3 8-3-8-8-3 8-3z\"/><path d=\"m204 111 3 7 7 3-7 3-3 7-3-7-7-3 7-3z\"/><path d=\"m166 18 2 5 6 2-6 2-2 6-2-6-6-2 6-2z\"/></g>\n</svg>";}
 function flower(index,grade,locked=false,volume=1) {
   if(locked) {
     const shape=grade==='4'?'M50 25 C19 13 12 46 23 69 Q33 88 50 80 Q70 88 79 67 C91 39 77 18 52 26 L58 12 50 13 46 26Z':
@@ -1123,7 +1112,7 @@ function checkOfflineWorker() {
   const channel=new MessageChannel();
   channel.port1.onmessage=event=>{
     channel.port1.close();
-    if(event.data?.protocol==='current-volume-v1' && event.data.saved){
+    if(event.data?.protocol==='emblem-v1' && event.data.saved){
       clearTimeout(offlineTimer);setOfflineState('ready');
     }
   };
