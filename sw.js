@@ -2,8 +2,8 @@
 const BASE = new URL('./', self.location.href);
 const INDEX = new URL('index.html', BASE).href;
 const PREFIX = 'fukuoka-eiken-words-' + encodeURIComponent(BASE.pathname) + '-';
-const CACHE = PREFIX + 'emblem-curve-a2bf0ff83cb8';
-const OFFLINE_PROTOCOL = 'emblem-curve-v1';
+const CACHE = PREFIX + 'practical-3ed34ef700c7';
+const OFFLINE_PROTOCOL = 'practical-v1';
 const EXTRAS = ['manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
 
